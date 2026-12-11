@@ -30,36 +30,39 @@ def compare(root, index):
                 row = json.loads(path.read_text())
                 if row.get("status") == "completed":
                     logs[k, row["dataset"].split("-holdout-")[0]][variant, int(row["seed"])] = (Path(row["log_path"]), "csv")
-    report = {}
-    for k, variants in METHODS.items():
-        methods = variants + ("STAGE",)
-        lines = []
-        for case, rows in sorted(logs.items()):
-            task, system = case
-            if task != k:
-                continue
-            common = set.intersection(*[{z for m, z in rows if m == method} for method in methods])
-            if not common:
-                continue
-            directions = ["min"] * int(k[1:])
-            order = [(m, z) for m in methods for z in sorted(common)]
-            fronts = []
-            for m, z in order:
-                path, mode = rows[m, z]
-                if mode == "jsonl":
-                    with path.open() as f:
-                        fronts.append([json.loads(line)["raw_vector"] for line in f if line.strip()])
-                else:
-                    fronts.append(front_from_log(path, directions))
-            hv, _ = pooled_hv(fronts, directions)
-            result = defaultdict(list)
-            for (method, _), value in zip(order, hv):
-                result[method].append(float(value))
-            lines.append(dict(system=system, seeds=sorted(common),
-                              hv={method: mean(v) for method, v in result.items()}))
-        report[k] = dict(methods=methods, systems=lines, common_runs=sum(len(x["seeds"]) for x in lines),
-                         mean_hv={m: mean(x["hv"][m] for x in lines) for m in methods} if lines else {})
-    return report
+    return {
+        task: {"with_stage": matched(task, variants + ("STAGE",), logs),
+               "original_and_variants": matched(task, variants, logs)}
+        for task, variants in METHODS.items()
+    }
+
+
+def matched(task, methods, logs):
+    lines = []
+    directions = ["min"] * int(task[1:])
+    for (k, system), rows in sorted(logs.items()):
+        if k != task:
+            continue
+        common = set.intersection(*[{z for m, z in rows if m == method} for method in methods])
+        if not common:
+            continue
+        order = [(m, z) for m in methods for z in sorted(common)]
+        fronts = []
+        for m, z in order:
+            path, mode = rows[m, z]
+            if mode == "jsonl":
+                with path.open() as f:
+                    fronts.append([json.loads(line)["raw_vector"] for line in f if line.strip()])
+            else:
+                fronts.append(front_from_log(path, directions))
+        hv, _ = pooled_hv(fronts, directions)
+        result = defaultdict(list)
+        for (method, _), value in zip(order, hv):
+            result[method].append(float(value))
+        lines.append(dict(system=system, seeds=sorted(common),
+                          hv={method: mean(v) for method, v in result.items()}))
+    return dict(methods=methods, systems=lines, common_runs=sum(len(x["seeds"]) for x in lines),
+                mean_hv={m: mean(x["hv"][m] for x in lines) for m in methods} if lines else {})
 
 
 def main():
@@ -72,9 +75,10 @@ def main():
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     tmp.replace(path)
-    for k, data in result.items():
-        print(k, len(data["systems"]), data["common_runs"],
-              {m: round(v, 4) for m, v in data["mean_hv"].items()})
+    for k, panels in result.items():
+        for panel, data in panels.items():
+            print(k, panel, len(data["systems"]), data["common_runs"],
+                  {m: round(v, 4) for m, v in data["mean_hv"].items()})
 
 
 if __name__ == "__main__":

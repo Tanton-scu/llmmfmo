@@ -33,4 +33,4 @@ PYTHONPATH=mfmo-llmevo python -m v10.anchor_holdout --output NEW_ANCHOR_DIR --wo
 PYTHONPATH=mfmo-llmevo python -m v10.compare_anchor --output NEW_ANCHOR_DIR --index WEEKLY_TRAJECTORY_INDEX
 ```
 
-The comparison pools the original, both modified variants and STAGE-BO by system on their common seed set. Incomplete coverage is reported explicitly.
+The comparison pools the original, both modified variants and STAGE-BO by system on their common seed set. A second panel compares only the original and variants so systems with missing STAGE-BO results can still be evaluated. Panels have separate scales and report incomplete coverage explicitly.
