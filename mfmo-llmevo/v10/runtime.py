@@ -147,16 +147,20 @@ def run_policy(policy, file, oracle, budget, seed, *, mode="ranked", max_actions
     stalled = 0
     round_body = 0
     while front and actions < max_actions and not stop:
-        rows = tuple(front.items())[-64:]
+        extrema = [min(front, key=lambda cfg: front[cfg][axis])
+                   for axis in range(len(file.target_settings))]
+        centers = tuple(dict.fromkeys(extrema + list(front)[::-1]))[:max(64, len(extrema))]
+        rows = tuple((cfg, front[cfg]) for cfg in centers)
         view = dict(front=tuple(v for _, v in rows), n_parameters=len(domains),
                     n_targets=len(observed), stalled=stalled)
-        choice = policy.choose_center(view, rng)
+        choice = policy.choose_center(dict(view), rng)
         if (not isinstance(choice, (tuple, list)) or len(choice) != 2
                 or type(choice[0]) is not int or not 0 <= choice[0] < len(rows)
                 or type(choice[1]) is not int or not 1 <= choice[1] <= len(domains)):
             raise ValueError("choose_center must return a valid (index, radius)")
         idx, radius = choice
-        center = rows[idx][0]
+        center, center_vector = rows[idx]
+        view.update(center_index=idx, center_objectives=center_vector, radius=radius)
         pool = tuple(dict.fromkeys(c for c in (nearby(center, radius) for _ in range(12)) if c not in observed))
         if not pool or round_body % 10 == 9:
             pool = tuple(dict.fromkeys(c for c in (uniform() for _ in range(12)) if c not in observed))
@@ -169,7 +173,7 @@ def run_policy(policy, file, oracle, budget, seed, *, mode="ranked", max_actions
         if options and spent_aux < aux_fraction*budget and round_body % 3 == 0:
             option_index = (
                 0 if mode == "blinded"
-                else choose_index(policy.choose_auxiliary, options, options, view, rng)
+                else choose_index(policy.choose_auxiliary, options, options, dict(view), rng)
             )
             source, axis, correlation, _, _ = options[option_index]
             probe = [(cfg, auxiliary(cfg, source, "screen")) for cfg in pool[:4]]
@@ -177,7 +181,7 @@ def run_policy(policy, file, oracle, budget, seed, *, mode="ranked", max_actions
             if len(probe) >= 2:
                 ranks = _ranks([v if correlation >= 0 else -v for _, v in probe])
                 pick = (rng.randrange(len(probe)) if mode == "blinded"
-                        else choose_index(policy.choose_promotion, probe, tuple(ranks), axis, view, rng))
+                        else choose_index(policy.choose_promotion, probe, tuple(ranks), axis, dict(view), rng))
                 chosen = probe[pick][0]
                 origin = "blinded_promotion" if mode == "blinded" else "ranked_promotion"
                 provenance = dict(source=source, objective=axis, shortlist=len(probe),

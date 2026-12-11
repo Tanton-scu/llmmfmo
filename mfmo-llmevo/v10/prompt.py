@@ -14,6 +14,8 @@ view has front (tuple of observed nondominated objective vectors), n_parameters,
 different parameters to resample, between 1 and n_parameters. Consider scales and objective trade-offs.
 An option is (source, objective_index, signed_spearman, matched_count, mean_paid_cost).
 Options passed validation on shared observed configurations. Source strings are opaque identifiers.
+For auxiliary selection and promotion, view also includes center_index, center_objectives and radius
+from the current center decision. Match the source's objective to the trade-off near that center.
 When screening is available, the chosen source evaluates a shortlist near your center.
 Ranks are aligned with the shortlisted configurations. Lower signed ranks indicate better predicted
 performance for the selected objective. A chosen configuration is then evaluated on all targets.
