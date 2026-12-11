@@ -53,7 +53,7 @@ def main():
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--min-available-gib", type=float, default=150)
     p.add_argument("--plan-only", action="store_true")
-    p.add_argument("--suite", choices=["anchors", "0104-k5"], default="anchors")
+    p.add_argument("--suite", choices=["anchors", "0104-k5", "0104-k5-calibration"], default="anchors")
     args = p.parse_args()
     if args.workers < 1:
         p.error("--workers must be positive")
@@ -64,11 +64,12 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     with (out / "controller.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        manifest = prepare_suite(ROOT, out) if args.suite == "0104-k5" else prepare(ROOT, out)
+        manifest = (prepare(ROOT, out) if args.suite == "anchors"
+                    else prepare_suite(ROOT, out, calibration_only=args.suite == "0104-k5-calibration"))
         jobs = []
         for name in manifest:
             protocol, gateway = PROTOCOLS[name.split("-")[0]]
-            if args.suite == "0104-k5":
+            if args.suite != "anchors":
                 protocol = PROTOCOLS["0061"][0]
             group = out / name
             algo = AlgorithmConfig(name=name, kind="generated", path=str(out / "policies" / f"{name}.py"),

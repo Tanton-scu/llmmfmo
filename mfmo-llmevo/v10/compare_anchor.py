@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "prievo_plus_framework"))
 from util.PooledHypervolume import front_from_log, pooled_hv
-from .components_0104 import SUITE
+from .components_0104 import CALIBRATION, SUITE
 
 METHODS = {
     "k5": ("V9C r2", "0061-balanced", "0061-rotating"),
@@ -18,8 +18,11 @@ METHODS = {
 }
 
 
-def compare(root, index, suite="anchors"):
-    methods_by_task = {"k5": SUITE} if suite == "0104-k5" else METHODS
+def compare(root, index, suite="anchors", calibration=None):
+    if calibration is not None and suite != "0104-k5":
+        raise ValueError("The extra calibration results require the 0104 K5 suite")
+    variants = SUITE + (CALIBRATION,) if calibration is not None else SUITE
+    methods_by_task = {"k5": variants} if suite == "0104-k5" else METHODS
     stage_only = suite == "0104-k5"
     logs = defaultdict(dict)
     with index.open() as fh:
@@ -29,7 +32,8 @@ def compare(root, index, suite="anchors"):
                 logs[k, system][method, int(seed)] = (Path(row["path"]), row["format"])
     for k, methods in methods_by_task.items():
         for variant in (methods if stage_only else methods[1:]):
-            for path in (root / variant / "receipts").glob("*/*.json"):
+            source_dir = calibration if variant == CALIBRATION else root
+            for path in (source_dir / variant / "receipts").glob("*/*.json"):
                 row = json.loads(path.read_text())
                 if row.get("status") == "completed":
                     logs[k, row["dataset"].split("-holdout-")[0]][variant, int(row["seed"])] = (Path(row["log_path"]), "csv")
@@ -72,9 +76,10 @@ def main():
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--index", type=Path, required=True)
     p.add_argument("--suite", choices=["anchors", "0104-k5"], default="anchors")
+    p.add_argument("--calibration-output", type=Path)
     a = p.parse_args()
-    result = compare(a.output, a.index, a.suite)
-    path = a.output / "paired_comparison.json"
+    result = compare(a.output, a.index, a.suite, a.calibration_output)
+    path = a.output / ("paired_comparison_with_calibration.json" if a.calibration_output else "paired_comparison.json")
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     tmp.replace(path)

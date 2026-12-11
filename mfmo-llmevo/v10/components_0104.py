@@ -5,6 +5,7 @@ import json
 
 from .anchor_variants import SOURCES, make_variant
 
+CALIBRATION = "0104-pair-two-sources"
 SUITE = (
     "0104-original",
     "0104-rotate-parents",
@@ -98,6 +99,20 @@ def make_case(source, name):
                               "int(0.40 * (len(sorted_vals) - 1))")
         source = replace_once(source, "amin + 0.25 * (amax - amin)", "amin + 0.40 * (amax - amin)")
         source = source.replace("25th percentile", "40th percentile")
+    elif name == CALIBRATION:
+        start = "            # Pick the cheapest auxiliary setting"
+        end = "            state['last_request'] = {'kind': 'auxiliary', 'config': cfg, 'setting': s}"
+        left = source.index(start)
+        right = source.index(end, left)
+        reference = source[left:right]
+        source = source[:left] + """            if len(auxiliary_settings) >= 2:
+                if 'ablation_calib_sources' not in state:
+                    state['ablation_calib_sources'] = rng.sample(list(auxiliary_settings), 2)
+                step = state['calib_aux_done']
+                s = state['ablation_calib_sources'][step // 4]
+                cfg = state['calib_configs'][step % 4]
+            else:
+""" + "".join("    " + line if line.strip() else line for line in reference.splitlines(keepends=True)) + source[right:]
     elif name == "0104-cost-source":
         source = replace_once(
             source,
@@ -115,13 +130,13 @@ def make_case(source, name):
     return source
 
 
-def prepare_suite(root, output):
+def prepare_suite(root, output, calibration_only=False):
     source_path = root / SOURCES["0104"]
     source = source_path.read_text()
     folder = output / "policies"
     folder.mkdir(parents=True, exist_ok=True)
     manifest = {}
-    for name in SUITE:
+    for name in ((CALIBRATION,) if calibration_only else SUITE):
         policy = make_case(source, name)
         path = folder / f"{name}.py"
         if path.exists() and path.read_text() != policy:

@@ -45,3 +45,5 @@ PYTHONPATH=mfmo-llmevo python -m v10.compare_anchor --suite 0104-k5 --output NEW
 ```
 
 `components_0104.py` is a module boundary for the transfer experiment. It deliberately keeps the historical candidate's action loop intact. A verified component can be ported into the V10 component interface for a new, independent evaluation.
+
+The separate `0104-k5-calibration` arm leaves the eight auxiliary calibration queries intact but allocates them to two settings on four shared configurations each. Its receipts can be included in the paired table by giving the K5 comparison `--calibration-output CALIBRATION_RUN_DIR`.
