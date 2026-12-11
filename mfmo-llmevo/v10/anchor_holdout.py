@@ -12,6 +12,7 @@ import sys
 import time
 
 from .anchor_variants import prepare
+from .components_0104 import prepare_suite
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / "mfmo-llmevo/results"
@@ -52,6 +53,7 @@ def main():
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--min-available-gib", type=float, default=150)
     p.add_argument("--plan-only", action="store_true")
+    p.add_argument("--suite", choices=["anchors", "0104-k5"], default="anchors")
     args = p.parse_args()
     if args.workers < 1:
         p.error("--workers must be positive")
@@ -62,10 +64,12 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     with (out / "controller.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        manifest = prepare(ROOT, out)
+        manifest = prepare_suite(ROOT, out) if args.suite == "0104-k5" else prepare(ROOT, out)
         jobs = []
         for name in manifest:
             protocol, gateway = PROTOCOLS[name.split("-")[0]]
+            if args.suite == "0104-k5":
+                protocol = PROTOCOLS["0061"][0]
             group = out / name
             algo = AlgorithmConfig(name=name, kind="generated", path=str(out / "policies" / f"{name}.py"),
                                    allow_auxiliary=True)
@@ -93,7 +97,8 @@ def main():
             return
         todo = [j for j in jobs if not j[3].is_file()]
         # Interleave four policy variants so each has an early snapshot.
-        todo.sort(key=lambda job: (job[1].name.split("-holdout-")[0], job[2], job[3].parents[2].name))
+        # Cycle through systems and variants before allocating more repetitions.
+        todo.sort(key=lambda job: (job[2], job[1].name.split("-holdout-")[0], job[3].parents[2].name))
         active = {}
         with ProcessPoolExecutor(max_workers=args.workers, mp_context=multiprocessing.get_context("spawn"),
                                  initializer=protect, initargs=(os.getpid(),)) as pool:

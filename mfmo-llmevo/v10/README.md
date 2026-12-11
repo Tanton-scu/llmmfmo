@@ -34,3 +34,14 @@ PYTHONPATH=mfmo-llmevo python -m v10.compare_anchor --output NEW_ANCHOR_DIR --in
 ```
 
 The comparison pools the original, both modified variants and STAGE-BO by system on their common seed set. A second panel compares only the original and variants so systems with missing STAGE-BO results can still be evaluated. Panels have separate scales and report incomplete coverage explicitly.
+
+## 0104 one-component K5 transfer experiment
+
+The original K3-trained 0104 and the earlier combined rotating variant serve as cross-K references. Four arms replace only parent-pool ordering, mutation radius, the auxiliary promotion cutoff, or source priority. Parent rotation keeps two-parent crossover. The K5 RF/B300 targets and test seeds are identical across arms.
+
+```sh
+PYTHONPATH=mfmo-llmevo python -m v10.anchor_holdout --suite 0104-k5 --output NEW_K5_RUN_DIR --workers 16
+PYTHONPATH=mfmo-llmevo python -m v10.compare_anchor --suite 0104-k5 --output NEW_K5_RUN_DIR --index WEEKLY_TRAJECTORY_INDEX
+```
+
+`components_0104.py` is a module boundary for the transfer experiment. It deliberately keeps the historical candidate's action loop intact. A verified component can be ported into the V10 component interface for a new, independent evaluation.
