@@ -116,6 +116,7 @@ def main():
                     except Exception as exc:
                         row = dict(status="failed", error=f"{type(exc).__name__}: {exc}")
                     save(path, row)
+        write_status()
 
 
 if __name__ == "__main__":
