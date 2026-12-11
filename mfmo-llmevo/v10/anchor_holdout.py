@@ -76,7 +76,7 @@ def main():
                 raise ValueError(f"Unexpected holdout protocol: {protocol}")
             jobs.extend((config, d, z, group / "receipts" / d.name / f"{z}.json", gateway)
                         for d in config.datasets for z in config.seeds)
-        def write_status(running=()):
+        def write_status(running=(), *, controller_active=True):
             states = {}
             running_paths = set(running)
             for _, _, _, path, _ in jobs:
@@ -86,8 +86,9 @@ def main():
                 else:
                     state = "running" if path in running_paths else "queued"
                 counts[state] += 1
-            save(out / "status.json", dict(pid=os.getpid(), updated=time.time(), groups=states))
-        write_status()
+            save(out / "status.json", dict(pid=os.getpid() if controller_active else None,
+                                           updated=time.time(), groups=states))
+        write_status(controller_active=not args.plan_only)
         if args.plan_only:
             return
         todo = [j for j in jobs if not j[3].is_file()]
@@ -116,7 +117,7 @@ def main():
                     except Exception as exc:
                         row = dict(status="failed", error=f"{type(exc).__name__}: {exc}")
                     save(path, row)
-        write_status()
+        write_status(controller_active=False)
 
 
 if __name__ == "__main__":
