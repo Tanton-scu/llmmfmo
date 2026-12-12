@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = ROOT / "mfmo-llmevo/results/mpage_k5_final_20261212"
+BASE = ROOT / "mfmo-llmevo/results/mpage_k5_final_18000_20261212"
 CONFIGS = ROOT / "mfmo-llmevo/results/llm_100_candidate_protocol_20261127"
 LLM = ROOT / "mfmo-llmevo/results/qwen38_awq_e3a7009_5090_20261124/llm_config.json"
 PYTHON = "/home/txw/miniconda3/envs/Conda3_10/bin/python"

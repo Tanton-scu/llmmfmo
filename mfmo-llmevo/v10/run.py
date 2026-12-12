@@ -31,7 +31,7 @@ def arguments():
     p.add_argument("--candidate-limit", default=100, type=int)
     p.add_argument("--seed", default=101, type=int)
     p.add_argument("--mode", choices=["ranked", "blinded", "target_only"], default="ranked")
-    p.add_argument("--pilot-timeout", default=600, type=float)
+    p.add_argument("--pilot-timeout", default=18000, type=float)
     p.add_argument("--resume", action="store_true")
     return p.parse_args()
 
@@ -44,8 +44,10 @@ def raw_code(response):
 def make_client(config):
     from llm_algorithm_evolution.llm import ExistingAPIClient
     cfg = json.loads(config.read_text())
+    extra = dict((cfg.get("llm_extra_body") or [{}])[0])
+    extra["_request_timeout_seconds"] = 18000
     return ExistingAPIClient(cfg["llm_api_endpoint"][0], cfg["llm_api_key"][0], cfg["llm_model"][0],
-                             extra_body=dict((cfg.get("llm_extra_body") or [{}])[0]),
+                             extra_body=extra,
                              provider=cfg.get("llm_provider", "generic"), cache_mode="off")
 
 
@@ -125,6 +127,8 @@ def main():
     from v9c_b300.evaluation import protect
     from v9c_b300.llm_slots import model_slot
     raw = json.loads(a.runtime.read_text())
+    if a.llm_config:
+        raw["candidate_timeout_seconds"] = 18000
     reference = a.policy.resolve() if a.policy else Path(__file__).with_name("default_components.py")
     raw["algorithms"] = [dict(name="v10-components", kind="generated", path=str(reference), allow_auxiliary=True)]
     cfg = ExperimentConfig.from_dict(raw, project_root=Path(raw["project_root"]))
@@ -146,7 +150,7 @@ def main():
         priority_handle = priority_path.open("a")
         fcntl.flock(priority_handle, fcntl.LOCK_SH)
     identity = dict(
-        mode=a.mode, seed=a.seed,
+        mode=a.mode, seed=a.seed, pilot_timeout=a.pilot_timeout,
         hashes={name: hashlib.sha256(path.read_bytes()).hexdigest()
                 for name, path in (("runtime", a.runtime), ("source", a.llm_config or reference),
                                    *((name, Path(__file__).with_name(name))

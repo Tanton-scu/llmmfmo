@@ -332,9 +332,11 @@ class MPaGEWithCohortScoring(MPaGE):
 def load_clients(config_path):
     config = json.loads(Path(config_path).read_text(encoding="utf-8"))
     i = 0
+    extra = dict((config.get("llm_extra_body") or [{}])[i])
+    extra["_request_timeout_seconds"] = 18000
     client = ExistingAPIClient(
         config["llm_api_endpoint"][i], config["llm_api_key"][i], config["llm_model"][i],
-        extra_body=(config.get("llm_extra_body") or [{}])[i],
+        extra_body=extra,
         provider=config.get("llm_provider", "generic"),
         cache_mode=config.get("llm_cache_mode", "off"),
     )
@@ -397,12 +399,12 @@ def run_job(job_name, training_k, repeat, max_samples=210, fold=None, output_roo
     runtime = ExperimentConfig.from_json(source_config)
     runtime = ExperimentConfig(
         **{**runtime.__dict__, "algorithms": (), "output_dir": str(run_dir / "training_evaluations"),
-           "candidate_timeout_seconds": 1800, "strict_observed_only": True}
+           "candidate_timeout_seconds": 18000, "strict_observed_only": True}
     )
     runner = ExperimentRunner(runtime)
     (run_dir / "runtime.json").write_text(json.dumps({**json.loads(source_config.read_text()),
         "algorithms": [], "output_dir": str(run_dir / "training_evaluations"),
-        "candidate_timeout_seconds": 1800, "strict_observed_only": True}, indent=2))
+        "candidate_timeout_seconds": 18000, "strict_observed_only": True}, indent=2))
     evaluation = RFMPaGEEvaluation(runner, run_dir)
     token_path = run_dir / "token_usage.jsonl"
     os.environ["LLM_TOKEN_USAGE_LOG"] = str(token_path)
@@ -459,7 +461,7 @@ def run_job(job_name, training_k, repeat, max_samples=210, fold=None, output_roo
         raise ValueError("Same-K holdout contains no matching datasets")
     holdout["algorithms"] = [{"name": job_name, "kind": "generated", "path": str(frozen), "allow_auxiliary": False}]
     holdout["output_dir"] = str(run_dir / f"holdout_at_{method._tot_sample_nums:04d}")
-    holdout["candidate_timeout_seconds"] = 7200
+    holdout["candidate_timeout_seconds"] = 18000
     holdout["strict_observed_only"] = True
     holdout_config_path = run_dir / "holdout.json"
     holdout_config_path.write_text(json.dumps(holdout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
