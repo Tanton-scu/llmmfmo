@@ -13,6 +13,7 @@ import time
 
 from .anchor_variants import prepare
 from .components_0104 import prepare_suite
+from .warmstart_0061 import prepare as prepare_warmstart
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / "mfmo-llmevo/results"
@@ -38,6 +39,8 @@ def available_gib():
 
 def evaluate(job):
     config, dataset, seed, receipt, gateway = job
+    if gateway == "v10.decoupled.manual_gateway":
+        os.environ["V10_MANUAL_MODE"] = config.algorithms[0].name.removeprefix("0061-manual-")
     import fixed_algorithm_runner.runner as runner
     runner.HPO = importlib.import_module(gateway).HPO
     folder = receipt.parent.parent.parent
@@ -53,7 +56,7 @@ def main():
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--min-available-gib", type=float, default=150)
     p.add_argument("--plan-only", action="store_true")
-    p.add_argument("--suite", choices=["anchors", "0104-k5", "0104-k5-calibration"], default="anchors")
+    p.add_argument("--suite", choices=["anchors", "0104-k5", "0104-k5-calibration", "0061-warmstart", "0061-decoupled"], default="anchors")
     args = p.parse_args()
     if args.workers < 1:
         p.error("--workers must be positive")
@@ -64,11 +67,23 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     with (out / "controller.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        manifest = (prepare(ROOT, out) if args.suite == "anchors"
-                    else prepare_suite(ROOT, out, calibration_only=args.suite == "0104-k5-calibration"))
+        if args.suite == "0061-decoupled":
+            policies = out / "policies"
+            policies.mkdir(exist_ok=True)
+            manifest = {}
+            for mode in ("target", "mixed5", "mixed15"):
+                name = f"0061-manual-{mode}"
+                (policies / f"{name}.py").write_text("def run_tuners(file, budget, seed, maxlives):\n    return None\n")
+                manifest[name] = {"mode": mode, "gateway": "v10.decoupled.manual_gateway"}
+            save(out / "policy_manifest.json", manifest)
+        else:
+            manifest = (prepare_warmstart(ROOT, out) if args.suite == "0061-warmstart" else prepare(ROOT, out) if args.suite == "anchors"
+                        else prepare_suite(ROOT, out, calibration_only=args.suite == "0104-k5-calibration"))
         jobs = []
         for name in manifest:
             protocol, gateway = PROTOCOLS[name.split("-")[0]]
+            if args.suite == "0061-decoupled":
+                gateway = "v10.decoupled.manual_gateway"
             if args.suite != "anchors":
                 protocol = PROTOCOLS["0061"][0]
             group = out / name

@@ -22,7 +22,9 @@ def compare(root, index, suite="anchors", calibration=None):
     if calibration is not None and suite != "0104-k5":
         raise ValueError("The extra calibration results require the 0104 K5 suite")
     variants = SUITE + (CALIBRATION,) if calibration is not None else SUITE
-    methods_by_task = {"k5": variants} if suite == "0104-k5" else METHODS
+    methods_by_task = ({"k5": variants} if suite == "0104-k5" else
+                       {"k5": ("V9C r2", "0061-manual-target", "0061-manual-mixed5", "0061-manual-mixed15")}
+                       if suite == "0061-decoupled" else METHODS)
     stage_only = suite == "0104-k5"
     logs = defaultdict(dict)
     with index.open() as fh:
@@ -75,7 +77,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--index", type=Path, required=True)
-    p.add_argument("--suite", choices=["anchors", "0104-k5"], default="anchors")
+    p.add_argument("--suite", choices=["anchors", "0104-k5", "0061-decoupled"], default="anchors")
     p.add_argument("--calibration-output", type=Path)
     a = p.parse_args()
     result = compare(a.output, a.index, a.suite, a.calibration_output)
