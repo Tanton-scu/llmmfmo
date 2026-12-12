@@ -138,6 +138,13 @@ def main():
     os.environ["LLM_TOKEN_USAGE_LOG"] = str(a.output / "token_usage.jsonl")
     os.environ["LLM_RUN_NAME"] = a.output.name
     os.environ.setdefault("V8_LLM_SLOT_DIR", str(ROOT / "mfmo-llmevo/results/v8_fold1_20261204/llm_slots"))
+    # A shared lock marks active V10 evolution for lower-priority campaigns.
+    priority_handle = None
+    if a.llm_config:
+        priority_path = ROOT / "mfmo-llmevo/results/v10_evolution_priority.lock"
+        priority_path.parent.mkdir(parents=True, exist_ok=True)
+        priority_handle = priority_path.open("a")
+        fcntl.flock(priority_handle, fcntl.LOCK_SH)
     identity = dict(
         mode=a.mode, seed=a.seed,
         hashes={name: hashlib.sha256(path.read_bytes()).hexdigest()
